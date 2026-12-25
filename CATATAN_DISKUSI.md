@@ -23,3 +23,9 @@ Unggah file ini, `AmbientSense.zip`, lalu minta: "Lanjutkan dari catatan ini."
 - [ ] Push ke GitHub, cek Actions; kirim log bila gagal.
 - [ ] Pasang APK, cek teks "Native: JNI OK (C++17)" dan izin mikrofon.
 - [ ] Setujui Tahap 2 (deteksi perangkat dan capability).
+
+## Update 25 Des 2026 (hasil uji Tahap 1)
+- APK terpasang di HP: "JNI OK (C++17)" dan izin mikrofon diberikan (dari screenshot).
+- Tidak ada suara di headset: wajar, engine audio belum dibuat (Tahap 3).
+- Ikon dari gambar user dipasang, versi 0.1.1. Belum di-build.
+- Menunggu persetujuan: Tahap 2 (deteksi perangkat), lalu Tahap 3 (suara ke headset).
