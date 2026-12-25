@@ -21,6 +21,8 @@ object DeviceClassifier {
         8 -> "Bluetooth A2DP"
         11 -> "USB device"
         15 -> "Mic internal"
+        16 -> "FM tuner"
+        25 -> "Remote submix (internal sistem)"
         18 -> "Telephony"
         22 -> "USB headset"
         26 -> "BLE headset"

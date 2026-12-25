@@ -9,6 +9,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.13' }
+      - run: g++ -std=c++17 -pthread app/src/test/cpp/ring_test.cpp -o /tmp/ring && /tmp/ring
       - run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:

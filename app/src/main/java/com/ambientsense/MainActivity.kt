@@ -39,4 +39,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    // Tanpa foreground service (Tahap 7): audio berhenti saat app tidak terlihat.
+    override fun onStop() {
+        NativeAudioEngine.stop()
+        super.onStop()
+    }
 }

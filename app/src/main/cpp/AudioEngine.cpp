@@ -1,0 +1,117 @@
+#include "AudioEngine.h"
+#include <algorithm>
+#include <cmath>
+#include <sstream>
+
+using namespace oboe;
+
+static float safe(float x) { return std::isfinite(x) ? std::max(-1.f, std::min(1.f, x)) : 0.f; }
+
+Result AudioEngine::openInput(int channels, int rate) {
+    AudioStreamBuilder b;
+    b.setDirection(Direction::Input)->setPerformanceMode(PerformanceMode::LowLatency)
+        ->setSharingMode(SharingMode::Exclusive)->setFormat(AudioFormat::Float)
+        ->setFormatConversionAllowed(true)->setChannelCount(channels)->setSampleRate(rate)
+        ->setSampleRateConversionQuality(SampleRateConversionQuality::Medium)
+        ->setInputPreset(InputPreset::VoiceRecognition)
+        ->setDataCallback(this)->setErrorCallback(this);
+    return b.openStream(in_);
+}
+
+std::string AudioEngine::start() {
+    if (running_) return "";
+    AudioStreamBuilder b;
+    b.setDirection(Direction::Output)->setPerformanceMode(PerformanceMode::LowLatency)
+        ->setSharingMode(SharingMode::Exclusive)->setFormat(AudioFormat::Float)
+        ->setFormatConversionAllowed(true)->setChannelCount(2)->setUsage(Usage::Media)
+        ->setDataCallback(this)->setErrorCallback(this);
+    Result r = b.openStream(out_);
+    if (r != Result::OK) { stop(); return std::string("Output gagal: ") + convertToText(r); }
+
+    r = openInput(2, out_->getSampleRate());
+    if (r != Result::OK) r = openInput(1, out_->getSampleRate());  // satu kali fallback
+    if (r != Result::OK) { stop(); return std::string("Input gagal: ") + convertToText(r); }
+
+    inChannels_ = in_->getChannelCount();
+    outChannels_ = out_->getChannelCount();
+    burst_ = std::max(out_->getFramesPerBurst(), 64);
+    if (in_->getSampleRate() != out_->getSampleRate()) { stop(); return "Sample rate tidak cocok"; }
+    out_->setBufferSizeInFrames(burst_ * 2);
+
+    ring_.reset();
+    underruns_ = 0; overflows_ = 0; skips_ = 0;
+    peakL_ = 0.f; peakR_ = 0.f;
+    smoothGain_ = 0.f;  // fade-in
+    primed_ = false;
+    failed_ = false;
+    r = in_->requestStart();
+    if (r == Result::OK) r = out_->requestStart();
+    if (r != Result::OK) { stop(); return std::string("Start gagal: ") + convertToText(r); }
+    running_ = true;
+    return "";
+}
+
+void AudioEngine::stop() {
+    running_ = false;
+    // stop() + close() menunggu callback selesai sebelum resource dilepas
+    for (auto *s : {&in_, &out_}) {
+        if (*s) { (*s)->stop(); (*s)->close(); s->reset(); }
+    }
+}
+
+DataCallbackResult AudioEngine::onAudioReady(AudioStream *s, void *data, int32_t n) {
+    auto *x = static_cast<float *>(data);
+    const int ch = s->getChannelCount();
+    if (s->getDirection() == Direction::Input) {
+        float pl = 0.f, pr = 0.f;
+        for (int i = 0; i < n; ++i) {
+            const float l = safe(x[i * ch]);
+            const float r = ch > 1 ? safe(x[i * ch + 1]) : l;  // mono -> dual mono
+            pl = std::max(pl, std::fabs(l));
+            pr = std::max(pr, std::fabs(r));
+            if (!ring_.push({l, r})) ++overflows_;
+        }
+        peakL_ = pl; peakR_ = pr;
+        return DataCallbackResult::Continue;
+    }
+    // Koreksi drift kasar: batasi latensi bila antrean menumpuk (bisa klik kecil)
+    const uint32_t queued = ring_.size();
+    const uint32_t high = static_cast<uint32_t>(std::max(n, burst_)) * 4;
+    if (queued > high) { ring_.skip(queued - high / 2); ++skips_; }
+    if (!primed_ && ring_.size() >= static_cast<uint32_t>(n)) primed_ = true;
+    const float target = gain_;
+    bool starved = false;
+    for (int i = 0; i < n; ++i) {
+        Frame f{0.f, 0.f};
+        if (primed_ && !ring_.pop(f)) starved = true;
+        smoothGain_ += (target - smoothGain_) * 0.002f;
+        const float l = safe(f.l * smoothGain_), r = safe(f.r * smoothGain_);
+        if (ch == 1) {
+            x[i] = 0.5f * (l + r);
+        } else {
+            x[i * ch] = l;
+            x[i * ch + 1] = r;
+            for (int c = 2; c < ch; ++c) x[i * ch + c] = 0.f;
+        }
+    }
+    if (starved) ++underruns_;
+    return DataCallbackResult::Continue;
+}
+
+std::string AudioEngine::stats() {
+    if (!running_ || !in_ || !out_) return "";
+    std::ostringstream o;
+    auto xr = out_->getXRunCount();
+    o << "Input aktual: " << (inChannels_ == 1 ? "Mono (Dual Mono di output)"
+                                               : "2 kanal (stereo belum diverifikasi)")
+      << ", id " << in_->getDeviceId()
+      << "\nOutput aktual: " << outChannels_ << " kanal, id " << out_->getDeviceId()
+      << "\n" << out_->getSampleRate() << " Hz, Float, burst " << burst_
+      << ", " << convertToText(out_->getPerformanceMode())
+      << ", " << convertToText(out_->getSharingMode())
+      << "\nPeak input L/R: " << static_cast<int>(peakL_ * 100) << "% / "
+      << static_cast<int>(peakR_ * 100) << "%"
+      << "\nUnderrun " << underruns_ << ", overflow " << overflows_ << ", skip " << skips_
+      << ", xRun " << (xr ? xr.value() : -1);
+    return o.str();
+}
