@@ -1,6 +1,6 @@
 # AmbientSense
 
-Android ambient sound passthrough. **Status: Tahap 1 (skeleton), APK sudah jalan di HP (25 Des 2026). Belum ada audio.**
+Android ambient sound passthrough. **Status: Tahap 1 (skeleton), APK sudah jalan di HP (25 Des 2026). Tahap 2 (deteksi perangkat) ditulis, belum di-build. Belum ada audio.**
 Bukan alat bantu dengar medis atau perangkat keselamatan.
 
 ## Versi

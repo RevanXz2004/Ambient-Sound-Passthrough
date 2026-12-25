@@ -29,3 +29,9 @@ Unggah file ini, `AmbientSense.zip`, lalu minta: "Lanjutkan dari catatan ini."
 - Tidak ada suara di headset: wajar, engine audio belum dibuat (Tahap 3).
 - Ikon dari gambar user dipasang, versi 0.1.1. Belum di-build.
 - Menunggu persetujuan: Tahap 2 (deteksi perangkat), lalu Tahap 3 (suara ke headset).
+
+## Update 25 Des 2026 (Tahap 2)
+- User: ikon sudah ada, minta lanjut tahap berikutnya.
+- Versi 0.2.0: daftar perangkat input/output, listener cabut/pasang, peringatan speaker, unit test klasifikasi.
+- Status: ditulis; BELUM di-build, test BELUM dijalankan, BELUM diuji di HP.
+- Berikutnya: uji headset dicabut/dipasang, kirim screenshot, lalu setujui Tahap 3 (Oboe, suara ke headset).
