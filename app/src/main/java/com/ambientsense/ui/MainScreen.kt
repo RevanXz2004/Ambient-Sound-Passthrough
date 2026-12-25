@@ -30,6 +30,7 @@ import com.ambientsense.audio.AudioPort
 import com.ambientsense.audio.DeviceClassifier
 import com.ambientsense.audio.NativeAudioEngine
 import kotlinx.coroutines.delay
+import kotlin.math.log10
 
 @Composable
 fun MainScreen(micGranted: Boolean, nativeInfo: String, onRequestMic: () -> Unit) {
@@ -70,7 +71,7 @@ fun MainScreen(micGranted: Boolean, nativeInfo: String, onRequestMic: () -> Unit
 @Composable
 private fun AudioControls(micGranted: Boolean, noHeadset: Boolean) {
     var running by remember { mutableStateOf(false) }
-    var gain by remember { mutableFloatStateOf(0.3f) }
+    var gain by remember { mutableFloatStateOf(1.0f) }
     var stats by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
 
@@ -98,8 +99,15 @@ private fun AudioControls(micGranted: Boolean, noHeadset: Boolean) {
             running = NativeAudioEngine.running
         }
     ) { Text(if (running) "Stop" else "Start") }
-    Text("Volume passthrough: ${(gain * 100).toInt()}%")
-    Slider(value = gain, onValueChange = { gain = it; NativeAudioEngine.setGain(it) })
+    val gainDb = if (gain > 0f) 20f * log10(gain) else Float.NEGATIVE_INFINITY
+    Text("Penguatan passthrough: ${"%.2f".format(java.util.Locale.US, gain)}×")
+    Text(if (gain > 0f) "Gain: ${"%+.1f".format(java.util.Locale.US, gainDb)} dB" else "Gain: mute")
+    Slider(
+        value = gain,
+        onValueChange = { gain = it; NativeAudioEngine.setGain(it) },
+        valueRange = 0f..4f
+    )
+    Text("Rentang 0×–4×. Mulai dari 1×, lalu naikkan perlahan. Limiter aktif untuk membatasi peak.")
     if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
     Text(if (running) stats else "Engine audio: berhenti")
 }

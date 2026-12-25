@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <sstream>
+#include <iomanip>
 
 using namespace oboe;
 
@@ -41,7 +42,8 @@ std::string AudioEngine::start() {
     ring_.reset();
     underruns_ = 0; overflows_ = 0; skips_ = 0;
     peakL_ = 0.f; peakR_ = 0.f;
-    smoothGain_ = 0.f;  // fade-in
+    smoothGain_ = 0.f;  // fade-in aman saat start
+    limiterGain_ = 1.f;
     primed_ = false;
     failed_ = false;
     r = in_->requestStart();
@@ -79,13 +81,28 @@ DataCallbackResult AudioEngine::onAudioReady(AudioStream *s, void *data, int32_t
     const uint32_t high = static_cast<uint32_t>(std::max(n, burst_)) * 4;
     if (queued > high) { ring_.skip(queued - high / 2); ++skips_; }
     if (!primed_ && ring_.size() >= static_cast<uint32_t>(n)) primed_ = true;
-    const float target = gain_;
+    const float target = gain_.load(std::memory_order_relaxed);
+    const float sampleRate = static_cast<float>(s->getSampleRate());
+    const float releaseCoeff = 1.f - std::exp(-1.f / (0.080f * sampleRate));
+    constexpr float ceiling = 0.95f;
     bool starved = false;
     for (int i = 0; i < n; ++i) {
         Frame f{0.f, 0.f};
         if (primed_ && !ring_.pop(f)) starved = true;
         smoothGain_ += (target - smoothGain_) * 0.002f;
-        const float l = safe(f.l * smoothGain_), r = safe(f.r * smoothGain_);
+
+        const float preL = f.l * smoothGain_;
+        const float preR = f.r * smoothGain_;
+        const float peak = std::max(std::fabs(preL), std::fabs(preR));
+        const float requiredLimiterGain = peak > ceiling ? ceiling / peak : 1.f;
+        if (requiredLimiterGain < limiterGain_) {
+            limiterGain_ = requiredLimiterGain;
+        } else {
+            limiterGain_ += (1.f - limiterGain_) * releaseCoeff;
+        }
+
+        const float l = preL * limiterGain_;
+        const float r = preR * limiterGain_;
         if (ch == 1) {
             x[i] = 0.5f * (l + r);
         } else {
@@ -109,8 +126,11 @@ std::string AudioEngine::stats() {
       << "\n" << out_->getSampleRate() << " Hz, Float, burst " << burst_
       << ", " << convertToText(out_->getPerformanceMode())
       << ", " << convertToText(out_->getSharingMode())
-      << "\nPeak input L/R: " << static_cast<int>(peakL_ * 100) << "% / "
-      << static_cast<int>(peakR_ * 100) << "%"
+      << std::fixed << std::setprecision(1)
+      << "\nPeak input L/R: " << (peakL_.load() * 100.f) << "% / "
+      << (peakR_.load() * 100.f) << "%"
+      << " (" << 20.f * std::log10(std::max(peakL_.load(), 1.0e-6f)) << " / "
+      << 20.f * std::log10(std::max(peakR_.load(), 1.0e-6f)) << " dBFS)"
       << "\nUnderrun " << underruns_ << ", overflow " << overflows_ << ", skip " << skips_
       << ", xRun " << (xr ? xr.value() : -1);
     return o.str();

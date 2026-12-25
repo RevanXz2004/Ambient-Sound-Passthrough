@@ -63,3 +63,5 @@ Unggah file ini, `AmbientSense.zip`, lalu minta: "Lanjutkan dari catatan ini."
 - Engine, UI, APK: BELUM di-build, BELUM diuji di HP.
 - Batasan: berhenti saat app ke background/layar mati (foreground service = Tahap 7); audio focus belum ada; drift hanya dikoreksi kasar (skip frame); Start diblokir tanpa headset.
 - Uji: Start, bicara/ketuk, Stop berulang, cabut headset saat aktif, screenshot statistik.
+
+\n## Perbaikan gain passthrough\n- Gain lama dibatasi 0..1; 100% berarti unity gain (0 dB), bukan amplifikasi.\n- Peak input lama dibulatkan ke integer persen; sinyal <1% tampil sebagai 0%.\n- Revisi: gain 0..4×, default 1×; linked stereo peak limiter ceiling 0.95 dan release sekitar 80 ms; peak tampil dengan desimal dan dBFS.\n- Jalur mono/stereo, ring buffer, sample rate, dan routing dasar tidak diubah.\n- Source diubah; build dan uji perangkat BELUM dijalankan.\n- Limiter sederhana tanpa lookahead, bukan loudness compressor/AGC. Gain tinggi dapat menaikkan noise latar.\n- Uji bertahap 1×, 1.5×, 2×, lalu 3× dengan volume headset rendah.\n

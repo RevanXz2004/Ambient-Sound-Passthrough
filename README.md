@@ -21,3 +21,10 @@ Oboe 1.9.3 (prefab).
 - `cpp/`: CMake dan stub native
 
 Izin foreground service ditambahkan bersama service-nya di Tahap 7.
+
+
+## Revisi 0.3.1 — gain passthrough
+- Slider penguatan diubah menjadi 0×–4×, default 1×.
+- Ditambahkan stereo-linked peak limiter untuk membatasi peak output.
+- Peak input ditampilkan lebih presisi dalam persen desimal dan dBFS.
+- Source revisi belum dikompilasi atau diuji pada perangkat. Lihat `GAIN_FIX_NOTES.md`.

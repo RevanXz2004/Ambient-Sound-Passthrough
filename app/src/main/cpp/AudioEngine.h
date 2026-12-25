@@ -12,7 +12,7 @@ public:
     void stop();
     bool running() const { return running_; }
     bool failed() const { return failed_; }
-    void setGain(float g) { gain_ = (g >= 0.f && g <= 1.f) ? g : 0.f; }
+    void setGain(float g) { gain_.store((g >= 0.f && g <= 4.f) ? g : 0.f, std::memory_order_relaxed); }
     std::string stats();
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream *s, void *data, int32_t n) override;
@@ -26,6 +26,7 @@ private:
     std::atomic<float> gain_{0.3f}, peakL_{0.f}, peakR_{0.f};
     std::atomic<uint32_t> underruns_{0}, overflows_{0}, skips_{0};
     int inChannels_ = 0, outChannels_ = 0, burst_ = 0;  // tetap selama stream jalan
-    float smoothGain_ = 0.f;  // hanya output callback
+    float smoothGain_ = 1.f;  // hanya output callback
+    float limiterGain_ = 1.f; // limiter stereo-linked; hanya output callback
     bool primed_ = false;     // hanya output callback
 };
