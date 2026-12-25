@@ -28,3 +28,7 @@ Izin foreground service ditambahkan bersama service-nya di Tahap 7.
 - Ditambahkan stereo-linked peak limiter untuk membatasi peak output.
 - Peak input ditampilkan lebih presisi dalam persen desimal dan dBFS.
 - Source revisi belum dikompilasi atau diuji pada perangkat. Lihat `GAIN_FIX_NOTES.md`.
+
+
+## Version 0.4.0 — Microphone routing
+Adds manual input-device selection and Android-default automatic input routing. The selected `AudioDeviceInfo.id` is passed through JNI to Oboe. See `MICROPHONE_ROUTING_0.4.0.md` for limitations and validation steps. Source changes have not yet been built or tested on a physical device.

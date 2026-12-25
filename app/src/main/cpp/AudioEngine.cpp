@@ -8,18 +8,24 @@ using namespace oboe;
 
 static float safe(float x) { return std::isfinite(x) ? std::max(-1.f, std::min(1.f, x)) : 0.f; }
 
-Result AudioEngine::openInput(int channels, int rate) {
+Result AudioEngine::openInput(int channels, int rate, int deviceId, SharingMode sharing) {
     AudioStreamBuilder b;
     b.setDirection(Direction::Input)->setPerformanceMode(PerformanceMode::LowLatency)
-        ->setSharingMode(SharingMode::Exclusive)->setFormat(AudioFormat::Float)
+        ->setSharingMode(sharing)->setFormat(AudioFormat::Float)
         ->setFormatConversionAllowed(true)->setChannelCount(channels)->setSampleRate(rate)
         ->setSampleRateConversionQuality(SampleRateConversionQuality::Medium)
         ->setInputPreset(InputPreset::VoiceRecognition)
         ->setDataCallback(this)->setErrorCallback(this);
-    return b.openStream(in_);
+    if (deviceId >= 0) b.setDeviceId(deviceId);
+    Result result = b.openStream(in_);
+    if (result != Result::OK && in_) {
+        in_->close();
+        in_.reset();
+    }
+    return result;
 }
 
-std::string AudioEngine::start() {
+std::string AudioEngine::start(int inputDeviceId) {
     if (running_) return "";
     AudioStreamBuilder b;
     b.setDirection(Direction::Output)->setPerformanceMode(PerformanceMode::LowLatency)
@@ -29,9 +35,18 @@ std::string AudioEngine::start() {
     Result r = b.openStream(out_);
     if (r != Result::OK) { stop(); return std::string("Output gagal: ") + convertToText(r); }
 
-    r = openInput(2, out_->getSampleRate());
-    if (r != Result::OK) r = openInput(1, out_->getSampleRate());  // satu kali fallback
-    if (r != Result::OK) { stop(); return std::string("Input gagal: ") + convertToText(r); }
+    requestedInputDeviceId_ = inputDeviceId;
+    // Fallback dibatasi: pertahankan device ID yang dipilih; hanya konfigurasi kanal
+    // dan sharing mode yang boleh berubah. -1 berarti Android memilih input default.
+    r = openInput(2, out_->getSampleRate(), inputDeviceId, SharingMode::Exclusive);
+    if (r != Result::OK) r = openInput(2, out_->getSampleRate(), inputDeviceId, SharingMode::Shared);
+    if (r != Result::OK) r = openInput(1, out_->getSampleRate(), inputDeviceId, SharingMode::Exclusive);
+    if (r != Result::OK) r = openInput(1, out_->getSampleRate(), inputDeviceId, SharingMode::Shared);
+    if (r != Result::OK) {
+        stop();
+        return std::string("Input gagal untuk device id ") +
+            std::to_string(inputDeviceId) + ": " + convertToText(r);
+    }
 
     inChannels_ = in_->getChannelCount();
     outChannels_ = out_->getChannelCount();

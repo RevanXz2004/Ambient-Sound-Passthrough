@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.Card\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\nimport androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,7 +53,7 @@ fun MainScreen(micGranted: Boolean, nativeInfo: String, onRequestMic: () -> Unit
                     Text("Native: $nativeInfo")
                     Text(if (micGranted) "Izin mikrofon: diberikan" else "Izin mikrofon: belum diberikan")
                     if (!micGranted) Button(onClick = onRequestMic) { Text("Izinkan mikrofon") }
-                    AudioControls(micGranted, DeviceClassifier.feedbackRisk(ports))
+                    AudioControls(micGranted, DeviceClassifier.feedbackRisk(ports), ports.filter { it.isInput })
                     if (DeviceClassifier.feedbackRisk(ports)) {
                         Text("Tidak ada headset terdeteksi: output ke speaker berisiko feedback.")
                     }
@@ -69,8 +69,11 @@ fun MainScreen(micGranted: Boolean, nativeInfo: String, onRequestMic: () -> Unit
 }
 
 @Composable
-private fun AudioControls(micGranted: Boolean, noHeadset: Boolean) {
+private fun AudioControls(micGranted: Boolean, noHeadset: Boolean, inputPorts: List<AudioPort>) {
     var running by remember { mutableStateOf(false) }
+    // -1 = automatic: gunakan input default yang dipilih Android.
+    var selectedInputId by remember { mutableStateOf(-1) }
+    var inputMenuExpanded by remember { mutableStateOf(false) }
     var gain by remember { mutableFloatStateOf(1.0f) }
     var stats by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -87,6 +90,33 @@ private fun AudioControls(micGranted: Boolean, noHeadset: Boolean) {
         }
     }
 
+    Text("Sumber mikrofon")
+    TextButton(
+        enabled = !running,
+        onClick = { inputMenuExpanded = true }
+    ) {
+        val selected = inputPorts.firstOrNull { it.id == selectedInputId }
+        Text(if (selectedInputId == -1) "Otomatis (input default Android)"
+             else selected?.let { "${DeviceClassifier.typeName(it.type)} · ${it.name} · id ${it.id}" }
+                 ?: "Perangkat tidak tersedia · id $selectedInputId")
+    }
+    DropdownMenu(
+        expanded = inputMenuExpanded,
+        onDismissRequest = { inputMenuExpanded = false }
+    ) {
+        DropdownMenuItem(
+            text = { Text("Otomatis (input default Android)") },
+            onClick = { selectedInputId = -1; inputMenuExpanded = false }
+        )
+        inputPorts.forEach { port ->
+            DropdownMenuItem(
+                text = { Text("${DeviceClassifier.typeName(port.type)} · ${port.name} · id ${port.id}") },
+                onClick = { selectedInputId = port.id; inputMenuExpanded = false }
+            )
+        }
+    }
+    Text("Pemilihan manual dikunci saat audio berjalan. Otomatis memakai route input default Android; belum melakukan penilaian kualitas AI.")
+
     Button(
         enabled = running || (micGranted && !noHeadset),
         onClick = {
@@ -94,7 +124,7 @@ private fun AudioControls(micGranted: Boolean, noHeadset: Boolean) {
                 NativeAudioEngine.stop()
             } else {
                 NativeAudioEngine.setGain(gain)
-                error = NativeAudioEngine.start()
+                error = NativeAudioEngine.start(selectedInputId)
             }
             running = NativeAudioEngine.running
         }
